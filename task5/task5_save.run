@@ -1,0 +1,15 @@
+# ============================================================
+#  TASK 5 - helper: stores the results of the scenario just solved
+#  (scenario number = param s) for the final comparison table
+# ============================================================
+
+let res_profit[s]    := Total_Profit;
+let res_vehicles[s]  := sum {k in VEHICLES} round(z[k]);
+let res_orders[s]    := sum {i in ORDERS, k in VEHICLES} round(y[i,k]);
+let res_revenue[s]   := sum {i in ORDERS, k in VEHICLES} r[i] * y[i,k];
+let res_prep[s]      := sum {i in ORDERS, k in VEHICLES} c[i] * y[i,k];
+let res_dist[s]      := sum {(j,l) in ARCS, k in VEHICLES} d[j,l] * x[j,l,k];
+let res_transport[s] := p * res_dist[s];
+let res_activ[s]     := sum {k in VEHICLES} f[k] * z[k];
+let ACCEPTED[s]      := {i in ORDERS: sum {k in VEHICLES} y[i,k] > 0.5};
+let USED[s]          := {k in VEHICLES: z[k] > 0.5};

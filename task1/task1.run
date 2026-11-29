@@ -1,0 +1,38 @@
+# ============================================================
+#  TASK 1 - Order Selection : run file
+#  Run from inside the task1 folder:   ampl task1.run
+# ============================================================
+
+reset;
+
+model task1.mod;
+data ../data/orders.dat;
+
+# Task 1 parameters
+let B := 180;     # preparation budget ($)
+let Q := 27;      # Josephine's truck capacity (kg)
+
+option solver highs;     # any MIP solver works (highs, gurobi, cplex, cbc)
+solve;
+
+# ---------------- Report ----------------
+printf "\n================ TASK 1: ORDER SELECTION ================\n";
+printf "Solve result: %s\n\n", solve_result;
+
+printf "%-6s %-22s %8s %9s %7s %7s\n",
+       "Order", "Product", "Revenue", "PrepCost", "Weight", "Profit";
+printf "----------------------------------------------------------------\n";
+for {i in ORDERS: x[i] > 0.5} {
+    printf "%-6.0f %-22s %8.0f %9.0f %7.0f %7.0f\n",
+           i, product[i], r[i], c[i], w[i], r[i] - c[i];
+}
+printf "----------------------------------------------------------------\n";
+
+printf "Number of selected orders : %.0f\n",       sum {i in ORDERS} round(x[i]);
+printf "Total revenue             : $%.0f\n",      sum {i in ORDERS} r[i] * x[i];
+printf "Total preparation cost    : $%.0f  (budget $%.0f)\n",
+       sum {i in ORDERS} c[i] * x[i], B;
+printf "Total weight              : %.0f kg (capacity %.0f kg)\n",
+       sum {i in ORDERS} w[i] * x[i], Q;
+printf "MAXIMUM PROFIT            : $%.0f\n",      Total_Profit;
+printf "=========================================================\n";

@@ -1,0 +1,137 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}          % vector Computer Modern (same font as the handout)
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{fancyhdr}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\cfoot{Page \thepage}
+
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{0.3em}
+
+\begin{document}
+
+% ---------- Header box (same style as the project handout) ----------
+\begin{center}
+\fbox{\begin{minipage}{0.9\textwidth}
+\centering
+\vspace{0.3em}
+\textbf{Department of Industrial Engineering \& Operations Research}\\[0.5em]
+\textbf{IEOR 162: Linear Programming and Network Flows (Fall 2026)}
+\vspace{0.3em}
+\end{minipage}}
+\end{center}
+
+\begin{center}
+{\Large Course Project -- Task 1: Order Selection}\\[0.3em]
+\textbf{MILP Formulation}
+\end{center}
+
+\section{Problem Description}
+
+Josephine must decide which of the $n = 15$ customer orders Llamazon should
+fulfill. Each accepted order $i$ generates a revenue $r_i$ and incurs a
+preparation cost $c_i$, and occupies $w_i$ kilograms of her truck's capacity.
+The total preparation cost of the accepted orders cannot exceed the budget
+$B = \$180$, and their total weight cannot exceed the capacity of Josephine's
+truck, $q_1 = 27$~kg. In this task, routing and transportation costs are not
+considered. The problem is therefore a \emph{two-constraint 0--1 knapsack
+problem}.
+
+\section{Sets and Parameters}
+
+\begin{center}
+\begin{tabular}{>{$}l<{$} l}
+\toprule
+\textbf{Symbol} & \textbf{Description} \\
+\midrule
+I = \{1, \dots, 15\} & Set of customer orders \\
+r_i & Revenue of order $i$ (\$), earned upon delivery \\
+c_i & Preparation cost of order $i$ (\$) \\
+w_i & Weight of order $i$ (kg) \\
+B = 180 & Preparation budget (\$) \\
+q_1 = 27 & Carrying capacity of Josephine's truck (kg) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Decision Variables}
+
+\[
+x_i =
+\begin{cases}
+1 & \text{if order } i \text{ is accepted (fulfilled)}, \\
+0 & \text{otherwise},
+\end{cases}
+\qquad \forall\, i \in I.
+\]
+
+\section{MILP Model}
+
+\begin{alignat}{2}
+\max \quad & \sum_{i \in I} (r_i - c_i)\, x_i & & \label{eq:obj} \\[0.5em]
+\text{s.t.} \quad
+& \sum_{i \in I} c_i\, x_i \le B & & \label{eq:budget} \\
+& \sum_{i \in I} w_i\, x_i \le q_1 & & \label{eq:capacity} \\
+& x_i \in \{0, 1\} & \qquad & \forall\, i \in I \label{eq:binary}
+\end{alignat}
+
+\section{Explanation}
+
+\begin{itemize}
+  \item \textbf{Objective \eqref{eq:obj}:} maximizes Llamazon's total profit,
+  i.e.\ the revenue of the accepted orders minus their preparation costs.
+  Rejected orders ($x_i = 0$) contribute neither revenue nor cost.
+
+  \item \textbf{Budget constraint \eqref{eq:budget}:} the total preparation
+  cost of all accepted orders cannot exceed the available budget $B$.
+
+  \item \textbf{Capacity constraint \eqref{eq:capacity}:} the total weight of
+  the accepted orders must fit in Josephine's truck, whose capacity is $q_1$.
+
+  \item \textbf{Binary constraints \eqref{eq:binary}:} each order is
+  indivisible and can be accepted at most once, so $x_i$ is binary.
+  The empty plan ($x_i = 0$ for all $i$) is feasible.
+\end{itemize}
+
+\section{Optimal Solution}
+
+The model was implemented in AMPL (\texttt{task1.mod}, \texttt{task1.run},
+data in \texttt{orders.dat}) and solved with HiGHS, which proved optimality.
+
+\begin{center}
+\begin{tabular}{c l r r r r}
+\toprule
+\textbf{Order} & \textbf{Product} & \textbf{Revenue (\$)} & \textbf{Prep.\ cost (\$)}
+& \textbf{Weight (kg)} & \textbf{Profit (\$)} \\
+\midrule
+7  & Llama Blanket        &  82 & 25 & 4 &  57 \\
+11 & Llama Party Kit      & 165 & 48 & 7 & 117 \\
+12 & Giant Llama Plush    & 170 & 50 & 7 & 120 \\
+15 & Deluxe Llama Bundle  & 190 & 57 & 8 & 133 \\
+\midrule
+   & \textbf{Total}       & \textbf{607} & \textbf{180} & \textbf{26} & \textbf{427} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Selected orders:} 7, 11, 12 and 15.
+  \item \textbf{Total revenue:} \$607; \textbf{total preparation cost:} \$180;
+  \textbf{total weight:} 26~kg.
+  \item \textbf{Maximum profit:} \$427.
+  \item The \textbf{budget constraint is binding} (\$180 of \$180 used), while
+  1~kg of truck capacity remains unused: the budget, not the truck, is the
+  limiting resource.
+  \item The large orders (11, 12, 15) offer the highest profit per dollar of
+  preparation cost (about \$2.3--2.4 per \$1), which is why the model favours
+  them; order 7 fills the remaining budget exactly.
+\end{itemize}
+
+\end{document}

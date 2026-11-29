@@ -1,0 +1,58 @@
+# ============================================================
+#  TASK 2 - Delivery Routing : run file
+#  Run from inside the task2 folder:   ampl task2.run
+# ============================================================
+
+reset;
+
+model task2.mod;
+data ../data/orders.dat;
+data ../data/distances.dat;
+
+# Task 2 parameters
+let SELECTED := {7, 11, 12, 15};   # optimal order selection from Task 1
+let p := 3;                        # transportation cost ($/km)
+let Q := 27;                       # Josephine's truck capacity (kg)
+
+option solver highs;
+solve;
+
+# ---------------- Report ----------------
+param cur;      # current node while following the route
+param nxt;      # next node on the route
+
+printf "\n================ TASK 2: DELIVERY ROUTING ================\n";
+printf "Solve result: %s\n", solve_result;
+printf "Selected orders (from Task 1): ";
+for {i in SELECTED} printf "%.0f ", i;
+printf "\n\n";
+
+printf "%-5s %-5s %-22s %9s %13s\n", "From", "To", "Customer", "Dist(km)", "Load on arc";
+printf "------------------------------------------------------------\n";
+let cur := 0;
+repeat {
+    let nxt := min {l in V: l <> cur and x[cur,l] > 0.5} l;
+    printf "%-5.0f %-5.0f %-22s %9.0f %10.0f kg\n",
+           cur, nxt, if nxt = 0 then "(warehouse)" else product[nxt],
+           d[cur,nxt], f[cur,nxt];
+    let cur := nxt;
+} until cur = 0;
+printf "------------------------------------------------------------\n";
+
+printf "Delivery sequence  : 0";
+let cur := 0;
+repeat {
+    let cur := min {l in V: l <> cur and x[cur,l] > 0.5} l;
+    printf " -> %.0f", cur;
+} until cur = 0;
+printf "\n\n";
+
+printf "Total distance          : %.0f km\n",  Total_Distance;
+printf "Transportation cost     : $%.0f  (%.0f km x $%.0f/km)\n",
+       p * Total_Distance, Total_Distance, p;
+printf "Revenue                 : $%.0f\n",    sum {i in SELECTED} r[i];
+printf "Preparation cost        : $%.0f\n",    sum {i in SELECTED} c[i];
+printf "Profit before transport : $%.0f\n",    sum {i in SELECTED} (r[i] - c[i]);
+printf "TOTAL PROFIT            : $%.0f\n",
+       sum {i in SELECTED} (r[i] - c[i]) - p * Total_Distance;
+printf "==========================================================\n";

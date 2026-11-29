@@ -1,0 +1,325 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}          % vector Computer Modern (same font as the handout)
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\cfoot{Page \thepage}
+
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{0.3em}
+
+\begin{document}
+
+% ---------- Header box (same style as the project handout) ----------
+\begin{center}
+\fbox{\begin{minipage}{0.9\textwidth}
+\centering
+\vspace{0.3em}
+\textbf{Department of Industrial Engineering \& Operations Research}\\[0.5em]
+\textbf{IEOR 162: Linear Programming and Network Flows (Fall 2026)}
+\vspace{0.3em}
+\end{minipage}}
+\end{center}
+
+\begin{center}
+{\Large Course Project -- Task 4: Multiple Delivery Vehicles}\\[0.3em]
+\textbf{MILP Formulation}
+\end{center}
+
+\section{Problem Description}
+
+Llamazon now has access to five vehicles with different capacities $q_k$ and
+fixed activation costs $f_k$ (Josephine's truck has $f_1 = 0$), and the
+preparation budget increases to $B = \$450$, shared by all vehicles. Llamazon
+must decide jointly
+\begin{itemize}
+  \item which orders to accept,
+  \item which vehicles to activate and which accepted orders each one delivers,
+  \item the route of every activated vehicle,
+\end{itemize}
+to maximize revenue minus preparation, transportation and activation costs.
+Each activated vehicle makes one route that starts and ends at the warehouse,
+visits each of its customers exactly once and contains no subtours; it must
+serve at least one order. Every accepted order is delivered by exactly one
+vehicle; vehicles cannot reload, split or exchange orders. Unused vehicles
+cost nothing and the empty plan is allowed. The model is a
+\emph{prize-collecting vehicle routing problem with a heterogeneous fleet}.
+Subtours are eliminated by extending the single-commodity flow of Tasks 2--3
+with one flow \emph{per vehicle}.
+
+\section{Sets and Parameters}
+
+\begin{center}
+\begin{tabular}{>{$}l<{$} l}
+\toprule
+\textbf{Symbol} & \textbf{Description} \\
+\midrule
+I = \{1, \dots, 15\} & Set of customer orders (one location each) \\
+N = \{0\} \cup I & Set of locations (0 = warehouse) \\
+A = \{(j,l) \in N \times N : j \neq l\} & Set of possible arcs (travel legs) \\
+K = \{1, \dots, 5\} & Set of vehicles \\
+r_i,\ c_i,\ w_i & Revenue (\$), preparation cost (\$), weight (kg) of order $i$ \\
+d_{jl} & Distance from location $j$ to location $l$ (km) \\
+q_k,\ f_k & Capacity (kg) and fixed activation cost (\$) of vehicle $k$ \\
+p = 3 & Transportation cost (\$/km) \\
+B = 450 & Shared preparation budget (\$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}
+\begin{tabular}{c l r r}
+\toprule
+\textbf{Vehicle $k$} & \textbf{Driver} & \textbf{Capacity $q_k$ (kg)} & \textbf{Activation cost $f_k$ (\$)} \\
+\midrule
+1 & Josephine & 27 & 0 \\
+2 & Sebastian & 20 & 70 \\
+3 & Clement   & 18 & 65 \\
+4 & Mary      & 16 & 75 \\
+5 & Emily     & 14 & 80 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Decision Variables}
+
+\begin{itemize}
+  \item $z_k \in \{0,1\}$ for $k \in K$: equal to 1 if vehicle $k$ is activated.
+  \item $y_{ik} \in \{0,1\}$ for $i \in I$, $k \in K$: equal to 1 if order $i$
+  is accepted and delivered by vehicle $k$.
+  \item $x_{jlk} \in \{0,1\}$ for $(j,l) \in A$, $k \in K$: equal to 1 if
+  vehicle $k$ travels directly from location $j$ to location $l$.
+  \item $g_{jlk} \ge 0$ for $(j,l) \in A$, $k \in K$: load (kg) carried by
+  vehicle $k$ on arc $(j,l)$.
+\end{itemize}
+
+\section{MILP Model}
+
+\begin{alignat}{2}
+\max \quad & \sum_{i \in I}\sum_{k \in K} (r_i - c_i)\, y_{ik}
+ \;-\; p \sum_{k \in K}\sum_{(j,l) \in A} d_{jl}\, x_{jlk}
+ \;-\; \sum_{k \in K} f_k\, z_k & & \label{eq:obj} \\[0.5em]
+\text{s.t.} \quad
+& \sum_{i \in I}\sum_{k \in K} c_i\, y_{ik} \le B & & \label{eq:budget} \\
+& \sum_{k \in K} y_{ik} \le 1 & \qquad & \forall\, i \in I \label{eq:assign} \\
+& y_{ik} \le z_k & & \forall\, i \in I,\ k \in K \label{eq:active} \\
+& z_k \le \sum_{i \in I} y_{ik} & & \forall\, k \in K \label{eq:atleast} \\
+& \sum_{l \in N,\, l \neq i} x_{ilk} = y_{ik}, \quad
+  \sum_{j \in N,\, j \neq i} x_{jik} = y_{ik} & & \forall\, i \in I,\ k \in K \label{eq:degree} \\
+& \sum_{l \in I} x_{0lk} = z_k, \quad \sum_{j \in I} x_{j0k} = z_k & & \forall\, k \in K \label{eq:depot} \\
+& \sum_{l \in I} g_{0lk} = \sum_{i \in I} w_i\, y_{ik} & & \forall\, k \in K \label{eq:start} \\
+& \sum_{j \in N,\, j \neq i} g_{jik} - \sum_{l \in N,\, l \neq i} g_{ilk} = w_i\, y_{ik}
+  & & \forall\, i \in I,\ k \in K \label{eq:balance} \\
+& g_{jlk} \le q_k\, x_{jlk} & & \forall\, (j,l) \in A,\ k \in K \label{eq:cap} \\
+& g_{j0k} = 0 & & \forall\, j \in I,\ k \in K \label{eq:empty} \\
+& z_k,\ y_{ik},\ x_{jlk} \in \{0,1\},\ g_{jlk} \ge 0 & & \label{eq:domain}
+\end{alignat}
+
+\section{Explanation}
+
+\begin{itemize}
+  \item \textbf{Objective \eqref{eq:obj}:} total profit: margin $r_i - c_i$ of
+  every accepted order, minus \$3 per km driven by \emph{all} vehicles, minus
+  the activation cost of every vehicle used.
+
+  \item \textbf{Shared budget \eqref{eq:budget}:} the total preparation cost of
+  all accepted orders, whatever vehicle delivers them, cannot exceed $B$.
+
+  \item \textbf{Assignment \eqref{eq:assign}:} each order is delivered by at
+  most one vehicle; $\sum_k y_{ik} = 0$ means the order is rejected.
+
+  \item \textbf{Activation \eqref{eq:active}--\eqref{eq:atleast}:} a vehicle
+  can deliver orders only if it is activated (and its cost $f_k$ is paid), and
+  an activated vehicle must serve at least one order, as required by the
+  assumptions.
+
+  \item \textbf{Degree constraints \eqref{eq:degree}:} vehicle $k$ enters and
+  leaves customer $i$ exactly once if it serves $i$, and never otherwise. With
+  \eqref{eq:assign}, every accepted customer is visited exactly once, by its
+  own vehicle only.
+
+  \item \textbf{Warehouse \eqref{eq:depot}:} an activated vehicle leaves and
+  returns to the warehouse exactly once (one route per day); an unused vehicle
+  never leaves it.
+
+  \item \textbf{Flow constraints \eqref{eq:start}--\eqref{eq:empty}:} the same
+  single-commodity flow as in Tasks 2--3, written separately for each vehicle.
+  Vehicle $k$ leaves the warehouse with the total weight of its own orders,
+  drops $w_i$ at each of its customers and returns empty. Since its load can
+  only come from the warehouse, any cycle of vehicle $k$ that does not pass
+  through node~0 cannot serve its customers: \textbf{subtours are eliminated}
+  for every vehicle. Constraint \eqref{eq:cap} lets load travel only on arcs
+  used by vehicle $k$ and, applied to the first arc, enforces the vehicle
+  capacity $q_k$. Because flows are separate, orders cannot be transferred
+  between vehicles.
+
+  \item \textbf{Domains \eqref{eq:domain}:} activation, assignment and routing
+  decisions are binary; loads are continuous and non-negative.
+\end{itemize}
+
+\section{Optimal Solution}
+
+The model was implemented in AMPL (files \texttt{task4.mod},
+\texttt{task4.run} and \texttt{task4\_report.run}; data files
+\texttt{orders.dat}, \texttt{distances.dat} and \texttt{vehicles.dat}) and
+solved with HiGHS. The result was also verified independently by computing the
+exact shortest route of every capacity-feasible group of orders and then
+enumerating all ways to assign groups to vehicles.
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{c l l c r r r r r r}
+\toprule
+\textbf{Veh.} & \textbf{Driver} & \textbf{Orders} & \textbf{Load (kg)} & \textbf{km}
+& \textbf{Revenue} & \textbf{Prep.} & \textbf{Transport} & \textbf{Activ.} & \textbf{Profit} \\
+\midrule
+1 & Josephine & 9, 11, 12, 13      & 26 / 27 & 78  & 605  & 181 & 234 & 0   & 190 \\
+2 & Sebastian & 3, 5, 7, 8, 10     & 20 / 20 & 42  & 440  & 141 & 126 & 70  & 103 \\
+3 & Clement   & 1, 2, 4, 6         & 16 / 18 & 26  & 335  & 104 &  78 & 65  &  88 \\
+\midrule
+  & \textbf{Total} & 13 orders     &         & \textbf{146} & \textbf{1380} & \textbf{426}
+  & \textbf{438} & \textbf{135} & \textbf{381} \\
+\bottomrule
+\end{tabular}
+\end{center}
+All amounts are in dollars. Vehicles 4 (Mary) and 5 (Emily) are not used;
+orders 14 and 15 are rejected.
+
+\begin{center}
+\begin{tikzpicture}[
+  node/.style={circle, draw, thick, minimum size=7mm, font=\small},
+  wh/.style={rectangle, draw, thick, minimum size=8mm, font=\small},
+  arc/.style={-{Stealth[length=2.3mm]}, thick},
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1pt}]
+  \node[wh] (0) at (0,0) {0};
+  % vehicle 1 (Josephine) - top
+  \node[node] (9)  at (2.5,2.6)  {9};
+  \node[node] (11) at (5,2.6)    {11};
+  \node[node] (12) at (7.5,2.6)  {12};
+  \node[node] (13) at (5,1.3)    {13};
+  \draw[arc] (0)  -- node[lbl]{17} (9);
+  \draw[arc] (9)  -- node[lbl]{13} (11);
+  \draw[arc] (11) -- node[lbl]{7}  (12);
+  \draw[arc] (12) -- node[lbl]{8}  (13);
+  \draw[arc] (13) -- node[lbl]{33} (0);
+  \node[font=\small] at (9.4,2.0) {Vehicle 1: 78 km};
+  % vehicle 2 (Sebastian) - right/middle
+  \node[node] (3)  at (2.5,0)   {3};
+  \node[node] (5)  at (4.5,0)   {5};
+  \node[node] (8)  at (6.5,0)   {8};
+  \node[node] (10) at (6.5,-1.3){10};
+  \node[node] (7)  at (4.5,-1.3){7};
+  \draw[arc] (0)  -- node[lbl]{14} (7);
+  \draw[arc] (7)  -- node[lbl]{5} (10);
+  \draw[arc] (10) -- node[lbl]{5} (8);
+  \draw[arc] (8)  -- node[lbl]{4} (5);
+  \draw[arc] (5)  -- node[lbl]{5} (3);
+  \draw[arc] (3)  -- node[lbl]{9} (0);
+  \node[font=\small] at (9.4,-0.6) {Vehicle 2: 42 km};
+  % vehicle 3 (Clement) - bottom
+  \node[node] (1) at (1.2,-2.8) {1};
+  \node[node] (4) at (3.4,-2.8) {4};
+  \node[node] (6) at (3.4,-4.0) {6};
+  \node[node] (2) at (1.2,-4.0) {2};
+  \draw[arc] (0) -- node[lbl]{5} (1);
+  \draw[arc] (1) -- node[lbl]{5} (4);
+  \draw[arc] (4) -- node[lbl]{4} (6);
+  \draw[arc] (6) -- node[lbl]{6} (2);
+  \draw[arc] (2) to[bend left=35] node[lbl]{6} (0);
+  \node[font=\small] at (6.2,-3.4) {Vehicle 3: 26 km};
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Vehicle 1 (Josephine):} $0 \to 9 \to 11 \to 12 \to 13 \to 0$, 78~km.
+  \item \textbf{Vehicle 2 (Sebastian):} $0 \to 7 \to 10 \to 8 \to 5 \to 3 \to 0$, 42~km.
+  \item \textbf{Vehicle 3 (Clement):} $0 \to 1 \to 4 \to 6 \to 2 \to 0$, 26~km.
+  \item \textbf{Costs:} preparation \$426 (of \$450), transportation
+  $146 \times \$3 = \$438$, activation $\$70 + \$65 = \$135$.
+  \item \textbf{Maximum profit:} $\$1380 - \$426 - \$438 - \$135 = \$381$.
+  \item \textbf{Uniqueness:} the selected orders and their assignment to
+  vehicles are unique (the next-best plan earns \$373). Each vehicle, however,
+  has four equally short sequences (two different routes and their reverses,
+  e.g.\ $0 \to 9 \to 12 \to 13 \to 11 \to 0$ is also 78~km), so other
+  delivery sequences with the same distances and profit are equally optimal.
+\end{itemize}
+
+\section{Comparison with Task 3}
+
+\begin{center}
+\begin{tabular}{l r r}
+\toprule
+ & \textbf{Task 3} & \textbf{Task 4} \\
+\midrule
+Vehicles available / used     & 1 / 1      & 5 / 3 \\
+Preparation budget (\$)       & 180        & 450 \\
+Accepted orders               & 7          & 13 \\
+Revenue (\$)                  & 580        & 1380 \\
+Preparation cost (\$)         & 179        & 426 \\
+Distance (km)                 & 42         & 146 \\
+Transportation cost (\$)      & 126        & 438 \\
+Activation cost (\$)          & 0          & 135 \\
+\midrule
+\textbf{Total profit (\$)}    & \textbf{275} & \textbf{381} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Yes, profit improves by \$106 (+39\%).} Llamazon serves 13
+  orders instead of 7 and revenue more than doubles; transportation and
+  activation costs grow too, but less than the additional margin.
+
+  \item \textbf{The two changes are complementary.} Solving the same model
+  with only one of the two changes shows that neither is enough on its own:
+  \begin{itemize}
+    \item only the larger budget (\$450, Josephine's truck only): profit
+    \$289 (+\$14), because the truck is full (27~kg of 27);
+    \item only the larger fleet (5 vehicles, budget \$180): profit \$275
+    (+\$0), because the budget is exhausted before an extra vehicle can pay
+    for its activation cost.
+  \end{itemize}
+  Extra vehicles provide capacity, and the extra budget provides the orders to
+  fill it; only together do they raise profit to \$381.
+
+  \item \textbf{How the work is split.} Josephine, whose truck is free and the
+  largest, takes the far cluster (orders 9, 11, 12, 13, 17--35~km away), which
+  only pays off with a nearly full truck. Sebastian and Clement serve two
+  compact groups of nearby customers.
+\end{itemize}
+
+\section{Trade-off: Activation Costs vs.\ Additional Deliveries}
+
+A vehicle is worth activating only if the orders it serves generate more
+margin than the cost of reaching them plus its fixed cost:
+\[
+\sum_{i \text{ served by } k} (r_i - c_i) \;-\; p \cdot (\text{km of vehicle } k) \;>\; f_k .
+\]
+\begin{itemize}
+  \item \textbf{Sebastian:} margin \$299, transport \$126, so it contributes
+  \$173 before activation, well above $f_2 = \$70$. Its 20~kg are used
+  completely.
+  \item \textbf{Clement:} margin \$231, transport \$78, so it contributes
+  \$153 before activation, above $f_3 = \$65$.
+  \item \textbf{Mary and Emily are not used.} The only orders left are 14 and
+  15, the two farthest customers (39 and 43~km). Serving both with a new
+  vehicle ($0 \to 14 \to 15 \to 0$, 92~km) would bring \$256 of margin but
+  cost \$276 in transportation plus \$75--80 of activation: a loss of about
+  \$95--100. Moreover, only \$24 of budget is left, less than the preparation
+  cost of either order (\$52 and \$57).
+\end{itemize}
+In short, activation costs are justified when a vehicle can be filled with
+\emph{nearby} orders. Fixed costs are spread over several deliveries on a
+short route; far, isolated orders cannot cover them.
+
+\end{document}

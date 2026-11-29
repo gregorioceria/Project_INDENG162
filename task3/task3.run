@@ -1,0 +1,65 @@
+# ============================================================
+#  TASK 3 - Joint Order Selection and Routing : run file
+#  Run from inside the task3 folder:   ampl task3.run
+# ============================================================
+
+reset;
+
+model task3.mod;
+data ../data/orders.dat;
+data ../data/distances.dat;
+
+# Task 3 parameters
+let p := 3;       # transportation cost ($/km)
+let B := 180;     # preparation budget ($)
+let Q := 27;      # Josephine's truck capacity (kg)
+
+option solver highs;
+solve;
+
+# ---------------- Report ----------------
+param cur;                     # current node while following the route
+param nxt;                     # next node on the route
+param dist;                    # total distance traveled
+let dist := sum {(j,l) in ARCS} d[j,l] * x[j,l];
+
+printf "\n========== TASK 3: JOINT ORDER SELECTION AND ROUTING ==========\n";
+printf "Solve result: %s\n\n", solve_result;
+
+printf "Selected orders:\n";
+printf "%-6s %-22s %8s %9s %7s\n", "Order", "Product", "Revenue", "PrepCost", "Weight";
+printf "--------------------------------------------------------\n";
+for {i in ORDERS: y[i] > 0.5}
+    printf "%-6.0f %-22s %8.0f %9.0f %7.0f\n", i, product[i], r[i], c[i], w[i];
+printf "--------------------------------------------------------\n\n";
+
+if sum {l in ORDERS} x[0,l] > 0.5 then {
+    printf "%-5s %-5s %-22s %9s %13s\n", "From", "To", "Customer", "Dist(km)", "Load on arc";
+    printf "------------------------------------------------------------\n";
+    let cur := 0;
+    repeat {
+        let nxt := min {l in NODES: l <> cur and x[cur,l] > 0.5} l;
+        printf "%-5.0f %-5.0f %-22s %9.0f %10.0f kg\n",
+               cur, nxt, if nxt = 0 then "(warehouse)" else product[nxt],
+               d[cur,nxt], f[cur,nxt];
+        let cur := nxt;
+    } until cur = 0;
+    printf "------------------------------------------------------------\n";
+
+    printf "Delivery sequence       : 0";
+    let cur := 0;
+    repeat {
+        let cur := min {l in NODES: l <> cur and x[cur,l] > 0.5} l;
+        printf " -> %.0f", cur;
+    } until cur = 0;
+    printf "\n\n";
+} else printf "Empty plan: the truck does not leave the warehouse.\n\n";
+
+printf "Number of selected orders : %.0f\n",  sum {i in ORDERS} round(y[i]);
+printf "Total revenue             : $%.0f\n", sum {i in ORDERS} r[i] * y[i];
+printf "Total preparation cost    : $%.0f  (budget $%.0f)\n", sum {i in ORDERS} c[i] * y[i], B;
+printf "Total weight              : %.0f kg (capacity %.0f kg)\n", sum {i in ORDERS} w[i] * y[i], Q;
+printf "Total distance            : %.0f km\n", dist;
+printf "Transportation cost       : $%.0f  (%.0f km x $%.0f/km)\n", p * dist, dist, p;
+printf "MAXIMUM PROFIT            : $%.0f\n", Total_Profit;
+printf "================================================================\n";

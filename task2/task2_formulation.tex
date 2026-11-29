@@ -1,0 +1,193 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}          % vector Computer Modern (same font as the handout)
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\cfoot{Page \thepage}
+
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{0.3em}
+
+\begin{document}
+
+% ---------- Header box (same style as the project handout) ----------
+\begin{center}
+\fbox{\begin{minipage}{0.9\textwidth}
+\centering
+\vspace{0.3em}
+\textbf{Department of Industrial Engineering \& Operations Research}\\[0.5em]
+\textbf{IEOR 162: Linear Programming and Network Flows (Fall 2026)}
+\vspace{0.3em}
+\end{minipage}}
+\end{center}
+
+\begin{center}
+{\Large Course Project -- Task 2: Delivery Routing}\\[0.3em]
+\textbf{MILP Formulation}
+\end{center}
+
+\section{Problem Description}
+
+The orders selected in Task 1, $S = \{7, 11, 12, 15\}$, are now \emph{fixed}
+and must all be delivered by Josephine's truck. The truck starts at the
+warehouse (node~0) carrying all selected orders, visits each selected customer
+exactly once, and returns to the warehouse. We look for the \emph{shortest}
+such route, i.e.\ a Traveling Salesman Problem (TSP) on the node set
+$V = \{0\} \cup S$. Transportation costs $p = \$3$ per km.
+
+Degree constraints alone (one arc in, one arc out of each node) do not exclude
+\emph{disconnected subtours} (e.g.\ $0 \to 7 \to 0$ and
+$11 \to 12 \to 15 \to 11$). We eliminate them with a
+\textbf{single-commodity flow formulation}: the flow on each arc represents the
+load (kg) still on the truck, which decreases by $w_i$ at every customer $i$.
+Since load can only leave the warehouse, every customer that receives its
+demand must be connected to node~0.
+
+\section{Sets and Parameters}
+
+\begin{center}
+\begin{tabular}{>{$}l<{$} l}
+\toprule
+\textbf{Symbol} & \textbf{Description} \\
+\midrule
+S = \{7, 11, 12, 15\} & Orders selected in Task 1 (fixed) \\
+V = \{0\} \cup S & Nodes to visit (0 = warehouse) \\
+A = \{(j,l) \in V \times V : j \neq l\} & Set of possible arcs (travel legs) \\
+d_{jl} & Distance from location $j$ to location $l$ (km) \\
+w_i & Weight of order $i$ (kg) \\
+q_1 = 27 & Carrying capacity of Josephine's truck (kg) \\
+p = 3 & Transportation cost (\$/km) \\
+r_i,\ c_i & Revenue and preparation cost of order $i$ (\$), used for the profit \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Decision Variables}
+
+\begin{itemize}
+  \item $x_{jl} \in \{0,1\}$ for $(j,l) \in A$: equal to 1 if the truck travels
+  directly from location $j$ to location $l$, 0 otherwise.
+  \item $f_{jl} \ge 0$ for $(j,l) \in A$: load (kg) carried by the truck on
+  arc $(j,l)$.
+\end{itemize}
+
+\section{MILP Model}
+
+\begin{alignat}{2}
+\min \quad & \sum_{(j,l) \in A} d_{jl}\, x_{jl} & & \label{eq:obj} \\[0.5em]
+\text{s.t.} \quad
+& \sum_{l \in V,\, l \neq j} x_{jl} = 1 & \qquad & \forall\, j \in V \label{eq:out} \\
+& \sum_{j \in V,\, j \neq l} x_{jl} = 1 & & \forall\, l \in V \label{eq:in} \\
+& \sum_{l \in S} f_{0l} = \sum_{i \in S} w_i & & \label{eq:start} \\
+& \sum_{j \in V,\, j \neq i} f_{ji} - \sum_{l \in V,\, l \neq i} f_{il} = w_i
+  & & \forall\, i \in S \label{eq:balance} \\
+& f_{jl} \le q_1\, x_{jl} & & \forall\, (j,l) \in A \label{eq:cap} \\
+& f_{j0} = 0 & & \forall\, j \in S \label{eq:empty} \\
+& x_{jl} \in \{0,1\},\ f_{jl} \ge 0 & & \forall\, (j,l) \in A \label{eq:domain}
+\end{alignat}
+
+The transportation cost is $p \cdot \sum_{(j,l)\in A} d_{jl} x_{jl}$, and the
+total profit is
+\[
+\text{Profit} \;=\; \sum_{i \in S} (r_i - c_i) \;-\; p \sum_{(j,l) \in A} d_{jl}\, x_{jl}.
+\]
+Since the first term is a constant (the orders are fixed), maximizing profit is
+equivalent to minimizing the distance traveled \eqref{eq:obj}.
+
+\section{Explanation}
+
+\begin{itemize}
+  \item \textbf{Objective \eqref{eq:obj}:} minimizes the total distance traveled,
+  and hence the transportation cost.
+
+  \item \textbf{Degree constraints \eqref{eq:out}--\eqref{eq:in}:} the truck
+  leaves and enters the warehouse and each selected customer exactly once, so
+  every customer is visited exactly once and the warehouse is the start and end
+  of the route.
+
+  \item \textbf{Initial load \eqref{eq:start}:} the truck leaves the warehouse
+  carrying the total weight of all selected orders.
+
+  \item \textbf{Flow conservation \eqref{eq:balance}:} at each customer $i$ the
+  load entering minus the load leaving equals $w_i$, i.e.\ exactly order $i$ is
+  dropped off. This is what rules out subtours: a cycle that does not pass
+  through node~0 would receive no load from the warehouse, so it could not
+  satisfy the positive demands $w_i$ of its customers.
+
+  \item \textbf{Linking / capacity \eqref{eq:cap}:} load can only travel on arcs
+  actually used by the truck ($x_{jl}=1$) and can never exceed the truck's
+  capacity $q_1$.
+
+  \item \textbf{Empty return \eqref{eq:empty}:} the truck arrives back at the
+  warehouse empty (this is also implied by \eqref{eq:start} and
+  \eqref{eq:balance}, but stated explicitly for clarity).
+
+  \item \textbf{Domains \eqref{eq:domain}:} routing decisions are binary, loads
+  are continuous and non-negative.
+\end{itemize}
+
+\section{Optimal Solution}
+
+The model was implemented in AMPL (files \texttt{task2.mod} and
+\texttt{task2.run}; data files \texttt{orders.dat} and \texttt{distances.dat})
+and solved with HiGHS, which proved optimality.
+
+\begin{center}
+\begin{tabular}{c c l r r}
+\toprule
+\textbf{From} & \textbf{To} & \textbf{Customer served} & \textbf{Distance (km)} & \textbf{Load on arc (kg)} \\
+\midrule
+0  & 7  & Llama Blanket        & 14 & 26 \\
+7  & 15 & Deluxe Llama Bundle  & 29 & 22 \\
+15 & 12 & Giant Llama Plush    &  8 & 14 \\
+12 & 11 & Llama Party Kit      &  7 &  7 \\
+11 & 0  & (return to warehouse)& 28 &  0 \\
+\midrule
+   &    & \textbf{Total}       & \textbf{86} & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}
+\begin{tikzpicture}[
+  node/.style={circle, draw, thick, minimum size=8mm, font=\small},
+  wh/.style={rectangle, draw, thick, minimum size=8mm, font=\small},
+  arc/.style={-{Stealth[length=2.5mm]}, thick},
+  lbl/.style={font=\footnotesize, fill=white, inner sep=1pt}]
+  \node[wh]   (0)  at (0,0)   {0};
+  \node[node] (7)  at (3,1.2) {7};
+  \node[node] (15) at (8,1.2) {15};
+  \node[node] (12) at (8,-1.2){12};
+  \node[node] (11) at (3,-1.2){11};
+  \draw[arc] (0)  -- node[lbl]{14 km} (7);
+  \draw[arc] (7)  -- node[lbl]{29 km} (15);
+  \draw[arc] (15) -- node[lbl]{8 km}  (12);
+  \draw[arc] (12) -- node[lbl]{7 km}  (11);
+  \draw[arc] (11) -- node[lbl]{28 km} (0);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Delivery sequence:} $0 \to 7 \to 15 \to 12 \to 11 \to 0$
+  (the reverse route $0 \to 11 \to 12 \to 15 \to 7 \to 0$ is equally optimal,
+  since distances are symmetric).
+  \item \textbf{Total distance:} 86~km; \textbf{transportation cost:}
+  $86 \times \$3 = \$258$.
+  \item \textbf{Total profit:} $\$427 - \$258 = \$169$ (revenue \$607,
+  preparation cost \$180, transportation cost \$258).
+  \item Orders 11, 12 and 15 are 28--43~km from the warehouse: transportation
+  absorbs about 60\% of the Task~1 profit. This suggests that choosing the
+  orders without considering their location may not be optimal, which is
+  investigated in Task~3.
+\end{itemize}
+
+\end{document}

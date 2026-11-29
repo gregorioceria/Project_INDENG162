@@ -1,0 +1,266 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}          % vector Computer Modern (same font as the handout)
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{fancyhdr}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\cfoot{Page \thepage}
+
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{0.3em}
+
+\begin{document}
+
+% ---------- Header box (same style as the project handout) ----------
+\begin{center}
+\fbox{\begin{minipage}{0.9\textwidth}
+\centering
+\vspace{0.3em}
+\textbf{Department of Industrial Engineering \& Operations Research}\\[0.5em]
+\textbf{IEOR 162: Linear Programming and Network Flows (Fall 2026)}
+\vspace{0.3em}
+\end{minipage}}
+\end{center}
+
+\begin{center}
+{\Large Course Project -- Task 5: Sensitivity Analysis}\\[0.3em]
+\textbf{Scenarios, Results and Interpretation}
+\end{center}
+
+\section{Approach}
+
+Task 5 uses the multi-vehicle model of Task 4 \emph{without changing its
+formulation}: only the data change. Each scenario starts from the Task 4
+baseline (shared budget $B = \$450$, transportation cost $p = \$3$/km, five
+vehicles, original revenues) and modifies one element:
+
+\begin{center}
+\begin{tabular}{c l l}
+\toprule
+\textbf{Scenario} & \textbf{Change} & \textbf{In the model} \\
+\midrule
+(a) & All revenues increase by 20\% & $r_i \leftarrow 1.2\, r_i$ for all $i \in I$ \\
+(b) & Transportation cost rises to \$3.90/km & $p \leftarrow 3.90$ \\
+(c) & Only vehicles 1 and 2 are available & $z_k = 0$ for $k \in \{3, 4, 5\}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For scenario (c) the Task 4 model already contains a set of available vehicles
+$K' \subseteq K$ and the constraint $z_k = 0$ for all $k \in K \setminus K'$;
+in Task 4 $K' = K$, here $K' = \{1, 2\}$. Since $y_{ik} \le z_k$, an
+unavailable vehicle cannot receive orders or travel.
+
+The AMPL script \texttt{task5.run} loads \texttt{task4.mod}, re-solves the
+baseline, then solves the three scenarios one after the other, resetting every
+parameter to its baseline value before applying each change. All models are
+solved to proven optimality with HiGHS, and every result was verified
+independently by exact enumeration.
+
+\section{Summary of Results}
+
+\begin{center}
+\begin{tabular}{l r r r r}
+\toprule
+ & \textbf{Task 4} & \textbf{(a) Revenue} & \textbf{(b) Transport} & \textbf{(c) Vehicles} \\
+ & \textbf{baseline} & \textbf{+20\%} & \textbf{\$3.90/km} & \textbf{1 and 2 only} \\
+\midrule
+Activated vehicles        & 1, 2, 3 & 1, 2, 3 & 1, 2   & 1, 2 \\
+Accepted orders           & 13      & 13      & 11     & 10 \\
+Rejected orders           & 14, 15  & 14, 15  & 12--15 & 5, 7, 8, 13, 15 \\
+Revenue (\$)              & 1380    & 1656    & 1030   & 1098 \\
+Preparation cost (\$)     & 426     & 426     & 322    & 333 \\
+Distance (km)             & 146     & 146     & 98     & 114 \\
+Transportation cost (\$)  & 438     & 438     & 382.20 & 342 \\
+Activation cost (\$)      & 135     & 135     & 70     & 70 \\
+\midrule
+\textbf{Profit (\$)}      & \textbf{381} & \textbf{657} & \textbf{255.80} & \textbf{353} \\
+Change vs.\ Task 4 (\$)   & --      & $+276$  & $-125.20$ & $-28$ \\
+Change vs.\ Task 4 (\%)   & --      & $+72\%$ & $-33\%$   & $-7\%$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Scenario (a): Revenues Increase by 20\%}
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{c l l c r r r r r r}
+\toprule
+\textbf{Veh.} & \textbf{Driver} & \textbf{Orders} & \textbf{Load (kg)} & \textbf{km}
+& \textbf{Revenue} & \textbf{Prep.} & \textbf{Transport} & \textbf{Activ.} & \textbf{Profit} \\
+\midrule
+1 & Josephine & 9, 11, 12, 13   & 26 / 27 & 78 & 726 & 181 & 234 & 0  & 311 \\
+2 & Sebastian & 3, 5, 7, 8, 10  & 20 / 20 & 42 & 528 & 141 & 126 & 70 & 191 \\
+3 & Clement   & 1, 2, 4, 6      & 16 / 18 & 26 & 402 & 104 &  78 & 65 & 155 \\
+\midrule
+  & \textbf{Total} & 13 orders  &         & \textbf{146} & \textbf{1656} & \textbf{426}
+  & \textbf{438} & \textbf{135} & \textbf{657} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Routes: Josephine $0 \to 13 \to 12 \to 11 \to 9 \to 0$ (78~km);
+Sebastian $0 \to 3 \to 7 \to 10 \to 8 \to 5 \to 0$ (42~km); Clement
+$0 \to 1 \to 4 \to 6 \to 2 \to 0$ (26~km).
+
+\noindent\textbf{What changes.} Nothing in the delivery plan: the same 13
+orders are accepted, the same three vehicles are activated, each vehicle
+serves the same customers and drives the same distance (146~km in total). The
+solver returned some sequences in a different but equally short order (e.g.\
+Josephine's route reversed), which has no effect on cost. Only the profit
+changes, from \$381 to \$657.
+
+\noindent\textbf{Why.}
+\begin{itemize}
+  \item Higher revenues raise the margin $r_i - c_i$ of every order, so no
+  order accepted in Task 4 becomes less attractive, and all costs are
+  unchanged. The profit increase is exactly 20\% of the Task 4 revenue:
+  $0.2 \times \$1380 = \$276$.
+  \item Profit is very sensitive to revenue: $+20\%$ revenue gives $+72\%$
+  profit, because preparation, transportation and activation costs do not
+  move.
+  \item The only possible improvement would be to add orders 14 and 15, which
+  are now more valuable. This is blocked by the \textbf{preparation budget}:
+  \$426 of \$450 is already used, and the remaining \$24 cannot pay for order
+  14 (\$52) or order 15 (\$57). Solving scenario (a) without a budget limit
+  confirms it: Llamazon would then accept all 15 orders with four vehicles and
+  earn \$677. In the Task 4 baseline, instead, removing the budget does not
+  change the plan. Higher revenues therefore turn the budget into the binding
+  bottleneck.
+  \item The plan is also less ``safe'' than before: the best alternative
+  (Josephine delivers order 15 instead of order 11) is only \$3 below the
+  optimum, against \$8 in Task 4. Far but valuable orders become more
+  competitive as revenues grow.
+\end{itemize}
+
+\section{Scenario (b): Transportation Cost of \$3.90 per km}
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{c l l c r r r r r r}
+\toprule
+\textbf{Veh.} & \textbf{Driver} & \textbf{Orders} & \textbf{Load (kg)} & \textbf{km}
+& \textbf{Revenue} & \textbf{Prep.} & \textbf{Transport} & \textbf{Activ.} & \textbf{Profit} \\
+\midrule
+1 & Josephine & 6, 7, 8, 9, 10, 11 & 27 / 27 & 70 & 610 & 189 & 273.00 & 0  & 148.00 \\
+2 & Sebastian & 1, 2, 3, 4, 5      & 20 / 20 & 28 & 420 & 133 & 109.20 & 70 & 107.80 \\
+\midrule
+  & \textbf{Total} & 11 orders     &         & \textbf{98} & \textbf{1030} & \textbf{322}
+  & \textbf{382.20} & \textbf{70} & \textbf{255.80} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Routes: Josephine $0 \to 7 \to 10 \to 8 \to 9 \to 11 \to 6 \to 0$
+(70~km); Sebastian $0 \to 1 \to 3 \to 5 \to 4 \to 2 \to 0$ (28~km).
+
+\noindent\textbf{What changes.} The plan becomes shorter and smaller. Orders
+12 and 13 are no longer accepted (14 and 15 remain rejected), so 11 orders are
+served instead of 13. Clement's vehicle is not activated: two vehicles are
+used instead of three. All routes are redesigned and the total distance falls
+from 146 to 98~km ($-33\%$). Profit falls from \$381 to \$255.80 ($-33\%$).
+
+\noindent\textbf{Why.}
+\begin{itemize}
+  \item Every kilometer now costs \$0.90 more, so distance weighs more against
+  margin. Keeping the Task 4 plan would cost $146 \times \$3.90 = \$569.40$ in
+  transportation and leave a profit of \$249.60. Re-optimizing recovers
+  \$6.20.
+  \item The orders that are given up are the far ones. Orders 12 and 13 are 35
+  and 33~km from the warehouse. Dropping them loses \$246 of margin but saves
+  48~km (\$187.20 at the new rate) and Clement's activation cost (\$65): a net
+  gain of \$6.20. At \$3/km the same move would lose \$37, which is why Task 4
+  keeps them. The two plans break even at about \$3.77/km.
+  \item With fewer orders, the remaining 11 fit exactly in the two largest
+  vehicles (27/27~kg and 20/20~kg), so a third activation cost is no longer
+  justified. Order 11 is the only large order still served: it is the closest
+  of the far cluster (28~km) and lies 13~km from customer 9.
+  \item \textbf{The second vehicle is now marginal.} Using only Josephine's
+  truck (orders 1, 2, 3, 4, 5, 7, 10; 38~km) would earn \$254.80, just \$1
+  less than the optimum. At about \$3.92/km this single-truck plan becomes
+  better than the two-vehicle plan above. A further small increase in fuel
+  prices would therefore shrink the fleet to one vehicle.
+\end{itemize}
+
+\section{Scenario (c): Only Vehicles 1 and 2 Available}
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{c l l c r r r r r r}
+\toprule
+\textbf{Veh.} & \textbf{Driver} & \textbf{Orders} & \textbf{Load (kg)} & \textbf{km}
+& \textbf{Revenue} & \textbf{Prep.} & \textbf{Transport} & \textbf{Activ.} & \textbf{Profit} \\
+\midrule
+1 & Josephine & 3, 10, 11, 12, 14 & 27 / 27 & 80 & 673 & 200 & 240 & 0  & 233 \\
+2 & Sebastian & 1, 2, 4, 6, 9     & 20 / 20 & 34 & 425 & 133 & 102 & 70 & 120 \\
+\midrule
+  & \textbf{Total} & 10 orders    &         & \textbf{114} & \textbf{1098} & \textbf{333}
+  & \textbf{342} & \textbf{70} & \textbf{353} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Routes: Josephine $0 \to 3 \to 10 \to 14 \to 12 \to 11 \to 0$
+(80~km); Sebastian $0 \to 1 \to 4 \to 9 \to 6 \to 2 \to 0$ (34~km).
+
+\noindent\textbf{What changes.} Both available vehicles are used and both are
+completely full. Ten orders are accepted instead of 13: orders 5, 7, 8 and 13
+are dropped, while order 14, rejected in Task 4, is now accepted (order 15
+remains rejected). The orders are regrouped and both routes change; total
+distance falls from 146 to 114~km. Profit falls from \$381 to \$353 ($-7\%$).
+
+\noindent\textbf{Why.}
+\begin{itemize}
+  \item Mary and Emily were not used in Task 4, so the whole effect comes from
+  losing Clement. Total capacity drops to $27 + 20 = 47$~kg, while the Task 4
+  plan carried 62~kg. \textbf{Capacity, not budget, becomes the binding
+  resource}: only \$333 of the \$450 budget is spent.
+  \item With scarce capacity the model fills every kilogram with the most
+  valuable load. Josephine's truck takes three 7-kg large orders (11, 12, 14)
+  and two 3-kg orders (3, 10), exactly 27~kg. Order 13 weighs 8~kg: with it
+  only one small order would fit ($8 + 7 + 7 + 3 = 25$~kg), so it is replaced
+  by order 14 (7~kg, margin \$123 against \$126).
+  \item Orders 5, 7 and 8 are sacrificed because they earn little per
+  kilogram of capacity (\$12.6 to \$14.3 per kg, against \$16.7 to \$19.7 for
+  orders 3, 10, 11, 12 and 14) and are 14 to 18~km from the warehouse. Orders
+  2 and 4 have a similar margin per kilogram but are kept, because they are
+  only 6 and 10~km away.
+  \item The loss is limited. Llamazon gives up \$189 of margin, but saves
+  \$96 of transportation (32~km) and Clement's \$65 activation cost: a net
+  loss of \$28. Simply cancelling Clement's route in the Task 4 plan would
+  leave \$293; re-optimizing the whole plan recovers \$60 of that loss.
+\end{itemize}
+
+\section{Conclusions for Llamazon}
+
+\begin{itemize}
+  \item \textbf{Stable core.} Vehicles 1 and 2 are used in every scenario, and
+  orders 1, 2, 3, 4, 6, 9, 10 and 11 are always accepted. Order 15, the
+  farthest customer, is never accepted.
+  \item \textbf{Revenue matters most.} A 20\% increase in revenue raises
+  profit by 72\%, without any change in the plan. If revenues grow, the
+  preparation budget is the first limit to relax: with enough budget profit
+  could reach \$677.
+  \item \textbf{Transportation cost changes the plan itself.} A 30\% higher
+  rate cuts profit by 33\% and makes far orders and the third vehicle
+  unprofitable. Above roughly \$3.90/km even the second vehicle is hard to
+  justify.
+  \item \textbf{The fleet is the least critical factor.} Losing three of five
+  vehicles costs only \$28 per day (7\%), provided that the plan is
+  re-optimized and not simply patched.
+  \item In all cases the delivery sequences are not unique (for instance, any
+  route can be driven in the opposite direction), while the selected orders,
+  the vehicles used, the distances and the profit are.
+\end{itemize}
+
+\end{document}

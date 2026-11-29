@@ -1,0 +1,62 @@
+# ============================================================
+#  Report for the multi-vehicle model (used by Task 4 and Task 5)
+#  Include it after "solve;". It can be included several times.
+# ============================================================
+
+param cur;                                  # current node while following a route
+param nxt;                                  # next node on the route
+param dist {VEHICLES};                      # distance traveled by each vehicle
+let {k in VEHICLES} dist[k] := sum {(j,l) in ARCS} d[j,l] * x[j,l,k];
+
+printf "Solve result: %s\n", solve_result;
+
+for {k in VEHICLES: z[k] > 0.5} {
+    printf "\n--- Vehicle %.0f (%s): capacity %.0f kg, activation cost $%.0f ---\n",
+           k, driver[k], q[k], f[k];
+    printf "Orders assigned : ";
+    for {i in ORDERS: y[i,k] > 0.5} printf "%.0f ", i;
+    printf "\n";
+
+    printf "%-5s %-5s %-22s %9s %13s\n", "From", "To", "Customer", "Dist(km)", "Load on arc";
+    let cur := 0;
+    repeat {
+        let nxt := min {l in NODES: l <> cur and x[cur,l,k] > 0.5} l;
+        printf "%-5.0f %-5.0f %-22s %9.0f %10.0f kg\n",
+               cur, nxt, if nxt = 0 then "(warehouse)" else product[nxt],
+               d[cur,nxt], g[cur,nxt,k];
+        let cur := nxt;
+    } until cur = 0;
+
+    printf "Delivery sequence : 0";
+    let cur := 0;
+    repeat {
+        let cur := min {l in NODES: l <> cur and x[cur,l,k] > 0.5} l;
+        printf " -> %.0f", cur;
+    } until cur = 0;
+    printf "\n";
+    printf "Distance : %.0f km | Load : %.0f / %.0f kg | Revenue : $%g | Prep. cost : $%.0f\n",
+           dist[k], sum {i in ORDERS} w[i] * y[i,k], q[k],
+           sum {i in ORDERS} r[i] * y[i,k], sum {i in ORDERS} c[i] * y[i,k];
+}
+
+printf "\nVehicles not used : ";
+for {k in VEHICLES: z[k] < 0.5} printf "%.0f (%s)  ", k, driver[k];
+printf "\nRejected orders   : ";
+for {i in ORDERS: sum {k in VEHICLES} y[i,k] < 0.5} printf "%.0f ", i;
+printf "\n\n";
+
+printf "SUMMARY\n";
+printf "Activated vehicles        : %.0f\n",  sum {k in VEHICLES} round(z[k]);
+printf "Accepted orders           : %.0f\n",  sum {i in ORDERS, k in VEHICLES} round(y[i,k]);
+printf "Total revenue             : $%g\n", sum {i in ORDERS, k in VEHICLES} r[i] * y[i,k];
+printf "Total preparation cost    : $%g  (budget $%g)\n",
+       sum {i in ORDERS, k in VEHICLES} c[i] * y[i,k], B;
+printf "Total distance            : %g km\n", sum {k in VEHICLES} dist[k];
+printf "Total transportation cost : $%g  (%g km x $%g/km)\n",
+       p * sum {k in VEHICLES} dist[k], sum {k in VEHICLES} dist[k], p;
+printf "Total activation cost     : $%g\n", sum {k in VEHICLES} f[k] * z[k];
+printf "MAXIMUM PROFIT            : $%g\n", Total_Profit;
+printf "=====================================================================\n";
+
+# remove the helper parameters, so that this file can be included again
+delete cur, nxt, dist;

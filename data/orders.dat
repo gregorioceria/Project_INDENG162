@@ -1,0 +1,24 @@
+# ============================================================
+#  Llamazon - Customer orders (Table 1)
+#  r = revenue ($), c = preparation cost ($), w = weight (kg)
+# ============================================================
+
+set ORDERS := 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15;
+
+param:  product                  r     c    w  :=
+  1     "Llama Mug"              75    22   3
+  2     "Llama T-Shirt"          80    25   4
+  3     "Llama Plushie"          78    24   3
+  4     "Llama Pajamas"          92    30   5
+  5     "Llama Backpack"         95    32   5
+  6     "Llama Slippers"         88    27   4
+  7     "Llama Blanket"          82    25   4
+  8     "Llama Lamp"            100    34   5
+  9     "Llama Pillow"           90    29   4
+ 10     "Llama Hoodie"           85    26   3
+ 11     "Llama Party Kit"       165    48   7
+ 12     "Giant Llama Plush"     170    50   7
+ 13     "Llama Gift Basket"     180    54   8
+ 14     "Llama Bedding Set"     175    52   7
+ 15     "Deluxe Llama Bundle"   190    57   8
+;

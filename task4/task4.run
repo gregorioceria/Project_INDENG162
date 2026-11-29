@@ -1,0 +1,22 @@
+# ============================================================
+#  TASK 4 - Multiple Delivery Vehicles : run file
+#  Run from inside the task4 folder:   ampl task4.run
+# ============================================================
+
+reset;
+
+model task4.mod;
+data ../data/orders.dat;
+data ../data/distances.dat;
+data ../data/vehicles.dat;
+
+# Task 4 parameters
+let p := 3;                  # transportation cost ($/km)
+let B := 450;                # shared preparation budget ($)
+let AVAILABLE := VEHICLES;   # all five vehicles can be used
+
+option solver highs;         # if it is slow, use:  option solver gurobi;
+solve;
+
+printf "\n================ TASK 4: MULTIPLE DELIVERY VEHICLES ================\n";
+include task4_report.run;

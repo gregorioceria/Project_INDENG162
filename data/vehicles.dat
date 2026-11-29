@@ -1,0 +1,14 @@
+# ============================================================
+#  Llamazon - Delivery vehicles (Table 3)
+#  q = capacity (kg), f = fixed activation cost ($)
+# ============================================================
+
+set VEHICLES := 1 2 3 4 5;
+
+param:  driver        q     f  :=
+  1     "Josephine"   27     0
+  2     "Sebastian"   20    70
+  3     "Clement"     18    65
+  4     "Mary"        16    75
+  5     "Emily"       14    80
+;

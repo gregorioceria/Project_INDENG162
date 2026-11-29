@@ -1,0 +1,122 @@
+# ============================================================
+#  TASK 5 - Sensitivity Analysis : run file
+#  Uses the Task 4 model (../task4/task4.mod) and re-solves it
+#  under three independent scenarios.
+#  Run from inside the task5 folder:   ampl task5.run
+# ============================================================
+
+reset;
+
+model ../task4/task4.mod;
+data ../data/orders.dat;
+data ../data/distances.dat;
+data ../data/vehicles.dat;
+
+option solver highs;         # if it is slow, use:  option solver gurobi;
+
+# ---------- Storage for the comparison table ----------
+set SCEN := 0..3;                          # 0 = Task 4 baseline, 1..3 = scenarios a, b, c
+param s;                                   # scenario being solved
+param label {SCEN} symbolic;
+param r_base {ORDERS};                     # baseline revenues
+param res_profit {SCEN};
+param res_vehicles {SCEN};
+param res_orders {SCEN};
+param res_revenue {SCEN};
+param res_prep {SCEN};
+param res_dist {SCEN};
+param res_transport {SCEN};
+param res_activ {SCEN};
+set ACCEPTED {SCEN} within ORDERS default {};
+set USED {SCEN} within VEHICLES default {};
+
+let label[0] := "Task 4";
+let label[1] := "(a) Rev +20%";
+let label[2] := "(b) $3.90/km";
+let label[3] := "(c) Veh. 1-2";
+let {i in ORDERS} r_base[i] := r[i];
+
+# ============================================================
+#  Baseline: Task 4 (B = 450, p = 3, five vehicles)
+# ============================================================
+let s := 0;
+let B := 450;  let p := 3;  let AVAILABLE := VEHICLES;
+let {i in ORDERS} r[i] := r_base[i];
+
+solve;
+include task5_save.run;
+printf "\nBaseline (Task 4) re-solved: profit $%g\n", Total_Profit;
+
+# ============================================================
+#  Scenario (a): all revenues increase by 20%
+# ============================================================
+let s := 1;
+let B := 450;  let p := 3;  let AVAILABLE := VEHICLES;      # Task 4 baseline
+let {i in ORDERS} r[i] := 1.2 * r_base[i];                  # <-- change
+
+solve;
+include task5_save.run;
+printf "\n============ TASK 5 - SCENARIO (a): REVENUES +20%% ============\n";
+include ../task4/task4_report.run;
+
+# ============================================================
+#  Scenario (b): transportation cost $3.90 per km
+# ============================================================
+let s := 2;
+let B := 450;  let AVAILABLE := VEHICLES;                   # Task 4 baseline
+let {i in ORDERS} r[i] := r_base[i];
+let p := 3.90;                                              # <-- change
+
+solve;
+include task5_save.run;
+printf "\n============ TASK 5 - SCENARIO (b): TRANSPORT $3.90/KM ============\n";
+include ../task4/task4_report.run;
+
+# ============================================================
+#  Scenario (c): only vehicles 1 and 2 are available
+# ============================================================
+let s := 3;
+let B := 450;  let p := 3;                                  # Task 4 baseline
+let {i in ORDERS} r[i] := r_base[i];
+let AVAILABLE := {1, 2};                                    # <-- change
+
+solve;
+include task5_save.run;
+printf "\n============ TASK 5 - SCENARIO (c): ONLY VEHICLES 1 AND 2 ============\n";
+include ../task4/task4_report.run;
+
+# ============================================================
+#  Comparison with Task 4
+# ============================================================
+printf "\n==================== TASK 5: COMPARISON WITH TASK 4 ====================\n";
+printf "%-26s", "";
+for {t in SCEN} printf " %13s", label[t];
+printf "\n------------------------------------------------------------------------------------\n";
+printf "%-26s", "Activated vehicles";
+for {t in SCEN} printf " %13g", res_vehicles[t];
+printf "\n%-26s", "Accepted orders";
+for {t in SCEN} printf " %13g", res_orders[t];
+printf "\n%-26s", "Revenue ($)";
+for {t in SCEN} printf " %13g", res_revenue[t];
+printf "\n%-26s", "Preparation cost ($)";
+for {t in SCEN} printf " %13g", res_prep[t];
+printf "\n%-26s", "Distance (km)";
+for {t in SCEN} printf " %13g", res_dist[t];
+printf "\n%-26s", "Transportation cost ($)";
+for {t in SCEN} printf " %13g", res_transport[t];
+printf "\n%-26s", "Activation cost ($)";
+for {t in SCEN} printf " %13g", res_activ[t];
+printf "\n%-26s", "PROFIT ($)";
+for {t in SCEN} printf " %13g", res_profit[t];
+printf "\n%-26s", "Change vs Task 4 ($)";
+for {t in SCEN} printf " %+13g", res_profit[t] - res_profit[0];
+printf "\n------------------------------------------------------------------------------------\n";
+
+for {t in SCEN} {
+    printf "%-13s vehicles used: ", label[t];
+    for {k in USED[t]} printf "%g ", k;
+    printf "| accepted orders: ";
+    for {i in ACCEPTED[t]} printf "%g ", i;
+    printf "\n";
+}
+printf "========================================================================\n";
